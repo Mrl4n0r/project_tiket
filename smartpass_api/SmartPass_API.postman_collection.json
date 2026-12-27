@@ -1,0 +1,244 @@
+{
+  "info": {
+    "name": "SmartPass API",
+    "description": "Koleksi Postman untuk eksplorasi kontrak REST API SmartPass Mobile (Pertemuan 1-4).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "officer_token", "value": "" },
+    { "key": "order_id", "value": "" },
+    { "key": "ticket_code", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const res = pm.response.json();",
+              "  pm.collectionVariables.set('token', res.token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"customer@smartpass.id\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/login"
+      }
+    },
+    {
+      "name": "2. Login Officer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const res = pm.response.json();",
+              "  pm.collectionVariables.set('officer_token', res.token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"officer@smartpass.id\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/login"
+      }
+    },
+    {
+      "name": "3. Login Gagal (401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"customer@smartpass.id\",\n  \"password\": \"salahpassword\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/login"
+      }
+    },
+    {
+      "name": "4. List Events (Tanpa Token -> 401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/v1/events"
+      }
+    },
+    {
+      "name": "5. List Events",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/api/v1/events?search="
+      }
+    },
+    {
+      "name": "6. Buat Order (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const res = pm.response.json();",
+              "  pm.collectionVariables.set('order_id', res.data.order_id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event_id\": 1,\n  \"quantity\": 2\n}"
+        },
+        "url": "{{base_url}}/api/v1/orders"
+      }
+    },
+    {
+      "name": "7. Upload Bukti Bayar (multipart payment_proof)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const res = pm.response.json();",
+              "  if (res.data && res.data.tickets && res.data.tickets.length > 0) {",
+              "    pm.collectionVariables.set('ticket_code', res.data.tickets[0].ticket_code);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "payment_proof", "type": "file", "src": "" }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders/{{order_id}}/pay"
+      }
+    },
+    {
+      "name": "8. My Tickets",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const res = pm.response.json();",
+              "  const paid = (res.data || []).find(t => t.status === 'paid');",
+              "  if (paid && !pm.collectionVariables.get('ticket_code')) {",
+              "    pm.collectionVariables.set('ticket_code', paid.ticket_code);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/api/v1/my-tickets"
+      }
+    },
+    {
+      "name": "9. Validate sebagai Customer (403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticket_code\": \"{{ticket_code}}\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/tickets/validate"
+      }
+    },
+    {
+      "name": "10. Validate sebagai Officer (200 lalu 422 pada scan ke-2)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{officer_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticket_code\": \"{{ticket_code}}\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/tickets/validate"
+      }
+    },
+    {
+      "name": "11. Logout Customer",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/api/v1/logout"
+      }
+    }
+  ]
+}
