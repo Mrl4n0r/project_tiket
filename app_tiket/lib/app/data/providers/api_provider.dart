@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../models/event_model.dart';
+import '../models/order_model.dart';
 import '../models/user_model.dart';
 import '../../core/network/dio_client.dart';
 
@@ -37,10 +39,10 @@ class ApiProvider {
 
   // Request POST /api/v1/login untuk autentikasi email & password
   Future<LoginResult> login(String email, String password) async {
-    final res = await _dio.post('/api/v1/login', data: {
-      'email': email,
-      'password': password,
-    });
+    final res = await _dio.post(
+      '/api/v1/login',
+      data: {'email': email, 'password': password},
+    );
     return LoginResult(
       token: res.data['token'],
       user: UserModel.fromJson(res.data['user']),
@@ -50,5 +52,46 @@ class ApiProvider {
   // Cabut token di server — token yang sedang dipakai tidak bisa digunakan lagi
   Future<void> logout() async {
     await _dio.post('/api/v1/logout');
+  }
+
+  // Pertemuan 2: Ambil katalog event (opsional filter pencarian)
+  Future<List<EventModel>> getEvents({String? search}) async {
+    final res = await _dio.get(
+      '/api/v1/events',
+      queryParameters: (search != null && search.trim().isNotEmpty)
+          ? {'search': search.trim()}
+          : null,
+    );
+    final list = (res.data['data'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => EventModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  // Pertemuan 2: Buat pesanan tiket baru (status awal: pending)
+  Future<OrderModel> createOrder({
+    required int eventId,
+    required int quantity,
+  }) async {
+    final res = await _dio.post('/api/v1/orders', data: {
+      'event_id': eventId,
+      'quantity': quantity,
+    });
+    return OrderModel.fromJson(Map<String, dynamic>.from(res.data['data']));
+  }
+
+  // Pertemuan 2: Upload bukti bayar (multipart field: payment_proof)
+  Future<Map<String, dynamic>> payOrder({
+    required int orderId,
+    required String filePath,
+  }) async {
+    final formData = FormData.fromMap({
+      'payment_proof': await MultipartFile.fromFile(filePath),
+    });
+    final res = await _dio.post(
+      '/api/v1/orders/$orderId/pay',
+      data: formData,
+    );
+    return Map<String, dynamic>.from(res.data['data'] ?? {});
   }
 }

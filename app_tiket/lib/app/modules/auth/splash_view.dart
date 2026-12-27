@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../routes/app_pages.dart';
 import '../../routes/app_routes.dart';
 import 'auth_controller.dart';
 
@@ -13,13 +14,22 @@ class SplashView extends StatefulWidget {
 }
 
 class _SplashViewState extends State<SplashView> {
+  Worker? _initWorker;
+
   @override
   void initState() {
     super.initState();
-    _checkSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
+  }
+
+  @override
+  void dispose() {
+    _initWorker?.dispose();
+    super.dispose();
   }
 
   void _checkSession() {
+    if (!mounted) return;
     final auth = Get.find<AuthController>();
     // Jika sesi sudah selesai dibaca, langsung navigasi
     if (auth.isInitialized.value) {
@@ -27,8 +37,8 @@ class _SplashViewState extends State<SplashView> {
       return;
     }
     // Tunggu sampai proses baca secure storage selesai (menggunakan worker GetX)
-    ever(auth.isInitialized, (bool ready) {
-      if (ready) _navigate(auth);
+    _initWorker = ever(auth.isInitialized, (bool ready) {
+      if (ready && mounted) _navigate(auth);
     });
   }
 
@@ -36,11 +46,16 @@ class _SplashViewState extends State<SplashView> {
   void _navigate(AuthController auth) {
     if (!auth.isLoggedIn) {
       Get.offAllNamed(AppRoutes.login);
-    } else if (auth.isOfficer) {
-      Get.offAllNamed(AppRoutes.officerScanner);
-    } else {
-      Get.offAllNamed(AppRoutes.customerHome);
+      return;
     }
+
+    final target = auth.isOfficer
+        ? AppRoutes.officerScanner
+        : AppRoutes.customerHome;
+    final routeExists = AppPages.pages.any((p) => p.name == target);
+
+    // Jika route belum dibuat (mis. /officer untuk Pertemuan 4), arahkan ke login agar tidak stuck
+    Get.offAllNamed(routeExists ? target : AppRoutes.login);
   }
 
   @override

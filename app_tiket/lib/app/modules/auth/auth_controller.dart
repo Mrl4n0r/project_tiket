@@ -36,11 +36,22 @@ class AuthController extends GetxController {
   }
 
   Future<void> _loadSession() async {
-    token.value = await storage.token;
-    role.value = await storage.role;
-    userName.value = await storage.userName;
-    // Tandai sesi selesai dibaca agar SplashView bisa menentukan halaman tujuan
-    isInitialized.value = true;
+    try {
+      token.value = await storage.token;
+      role.value = await storage.role;
+      userName.value = await storage.userName;
+    } catch (_) {
+      // Jika secure storage error (mis. Keystore/enkripsi berubah), bersihkan sesi agar tidak stuck di Splash
+      try {
+        await storage.clear();
+      } catch (_) {}
+      token.value = null;
+      role.value = null;
+      userName.value = null;
+    } finally {
+      // Pastikan isInitialized selalu true agar SplashView bisa lanjut navigasi
+      isInitialized.value = true;
+    }
   }
 
   // FR-01.1: login email+password; FR-01.3: arahkan sesuai role
